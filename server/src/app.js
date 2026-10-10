@@ -1,6 +1,12 @@
+import './env.js';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { getDatabaseStatus } from './db.js';
+import productsRouter from './routes/products.js';
+import salesRouter from './routes/sales.js';
+import settingsRouter from './routes/settings.js';
+import categoriesRouter from './routes/categories.js';
 
 const app = express();
 const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -9,8 +15,17 @@ app.use(helmet());
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '100kb' }));
 
+app.use('/api/products', productsRouter);
+app.use('/api/sales', salesRouter);
+app.use('/api/settings', settingsRouter);
+app.use('/api/categories', categoriesRouter);
+
 app.get('/api/health', (_request, response) => {
-  response.json({ status: 'ok', service: 'pos-system-api' });
+  response.json({
+    status: 'ok',
+    service: 'pos-system-api',
+    database: getDatabaseStatus(),
+  });
 });
 
 app.use((_request, response) => {
@@ -18,8 +33,32 @@ app.use((_request, response) => {
 });
 
 app.use((error, _request, response, _next) => {
-  console.error(error);
-  response.status(500).json({ error: 'Internal server error' });
+  const errorName = error instanceof Error ? error.name : 'UnknownError';
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  const safeMessage = errorMessage
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s'"]+/gi, '[REDACTED_MONGODB_URI]')
+    .replace(
+      /(password|passwd|pwd|username|user)(\s*[=:]\s*|\s+)[^,\s;]+/gi,
+      '$1=[REDACTED]',
+    );
+
+  console.error(`${errorName}: ${safeMessage}`);
+
+  if (error?.code === 11000) {
+    const duplicateField = Object.keys(error.keyPattern || {})[0];
+    return response.status(409).json({
+      error: duplicateField === 'name' ? 'Category name must be unique' : 'Barcode must be unique',
+    });
+  }
+
+  if (error?.name === 'ValidationError') {
+    return response.status(400).json({
+      error: 'Product validation failed',
+      details: Object.values(error.errors).map(({ path, message }) => ({ path, message })),
+    });
+  }
+
+  return response.status(500).json({ error: 'Internal server error' });
 });
 
 export default app;

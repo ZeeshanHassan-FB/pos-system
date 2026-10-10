@@ -3,6 +3,8 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
   Boxes,
   CircleHelp,
+  ClipboardPenLine,
+  Tags,
   LayoutDashboard,
   Menu,
   Package,
@@ -15,6 +17,7 @@ import {
 const navigation = [
   { label: 'Overview', to: '/', icon: LayoutDashboard },
   { label: 'Products', to: '/products', icon: Package },
+  { label: 'Categories', to: '/categories', icon: Tags },
   { label: 'Billing', to: '/billing', icon: ShoppingCart },
   { label: 'Sales history', to: '/sales', icon: ReceiptText },
 ];
@@ -39,7 +42,7 @@ export default function AppLayout() {
           </button>
         </div>
         <nav className="primary-nav" aria-label="Primary navigation">
-          <span className="nav-label">Workspace</span>
+          <span className="nav-label">Inventory</span>
           {navigation.map(({ label, to, icon: Icon }) => (
             <NavLink
               key={to}
@@ -60,7 +63,9 @@ export default function AppLayout() {
           <NavLink to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`} onClick={() => setSidebarOpen(false)}>
             <Settings size={18} /><span>Settings</span>
           </NavLink>
-          <div className="profile"><div className="avatar">AD</div><div><strong>Admin desk</strong><span>Store manager</span></div><span className="status-dot" /></div>
+          <NavLink to="/admin-desk" className={({ isActive }) => `profile profile-link ${isActive ? 'profile--active' : ''}`} onClick={() => setSidebarOpen(false)}>
+            <div className="avatar"><ClipboardPenLine size={15} /></div><div><strong>Admin desk</strong><span>Store manager</span></div><span className="status-dot" />
+          </NavLink>
         </div>
       </aside>
       <main className="main-content"><Outlet /></main>

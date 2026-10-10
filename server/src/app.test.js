@@ -6,7 +6,11 @@ describe('health endpoint', () => {
   it('reports that the API is healthy', async () => {
     const response = await request(app).get('/api/health');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', service: 'pos-system-api' });
+    expect(response.body).toEqual({
+      status: 'ok',
+      service: 'pos-system-api',
+      database: 'disconnected',
+    });
   });
 });
 

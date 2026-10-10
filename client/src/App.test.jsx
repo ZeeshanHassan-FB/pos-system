@@ -12,16 +12,18 @@ describe('application navigation', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
-      json: () => Promise.resolve({ status: 'ok' }),
+      json: () => Promise.resolve([]),
     })));
   });
 
   it.each([
     ['/', 'Good morning'],
-    ['/products', 'Products is not implemented yet'],
-    ['/billing', 'Billing is not implemented yet'],
-    ['/sales', 'Sales history is not implemented yet'],
-    ['/settings', 'Settings is not implemented yet'],
+    ['/products', 'Product catalog'],
+    ['/categories', 'Category catalog'],
+    ['/billing', 'Current cart'],
+    ['/sales', 'Completed sales'],
+    ['/settings', 'Shop information'],
+    ['/admin-desk', 'Today\'s overview'],
   ])('renders the correct page for %s', async (path, heading) => {
     renderAt(path);
     expect(await screen.findByText(heading)).toBeInTheDocument();
@@ -37,7 +39,7 @@ describe('application navigation', () => {
     const user = userEvent.setup();
     renderAt('/');
     await user.click(screen.getByRole('link', { name: 'Products' }));
-    expect(await screen.findByText('Products is not implemented yet')).toBeInTheDocument();
+    expect(await screen.findByText('Product catalog')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Products' })).toHaveClass('nav-link--active');
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveClass('nav-link--active');
   });
@@ -45,14 +47,23 @@ describe('application navigation', () => {
   it('navigates dashboard links to their intended pages', async () => {
     const user = userEvent.setup();
     renderAt('/');
+    await screen.findByText('Recent sales');
     await user.click(screen.getByRole('link', { name: 'View all' }));
-    expect(await screen.findByText('Sales history is not implemented yet')).toBeInTheDocument();
+    expect(await screen.findByText('Completed sales')).toBeInTheDocument();
   });
 
   it('navigates the settings control to the settings page', async () => {
     const user = userEvent.setup();
     renderAt('/');
     await user.click(screen.getByRole('link', { name: 'Open settings' }));
-    expect(await screen.findByText('Settings is not implemented yet')).toBeInTheDocument();
+    expect(await screen.findByText('Shop information')).toBeInTheDocument();
+  });
+
+  it('navigates the Admin desk button and marks it active', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(screen.getByRole('link', { name: /admin desk store manager/i }));
+    expect(await screen.findByText("Today's overview")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /admin desk store manager/i })).toHaveClass('profile--active');
   });
 });
