@@ -10,18 +10,27 @@ function renderAt(path) {
 
 describe('application navigation', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+    vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
       ok: true,
-      json: () => Promise.resolve([]),
+      json: () => Promise.resolve(
+        url.includes('/stock-movements')
+          ? { movements: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } }
+          : url.includes('/purchases')
+            ? []
+          : [],
+      ),
     })));
   });
 
   it.each([
-    ['/', 'Good morning'],
+    ['/', /Good (morning|afternoon|evening)/],
     ['/products', 'Product catalog'],
     ['/categories', 'Category catalog'],
     ['/billing', 'Current cart'],
     ['/sales', 'Completed sales'],
+    ['/stock-movements', 'Stock movement history'],
+    ['/suppliers', 'Supplier directory'],
+    ['/purchases', 'Purchase history'],
     ['/settings', 'Shop information'],
     ['/admin-desk', 'Today\'s overview'],
   ])('renders the correct page for %s', async (path, heading) => {
@@ -65,5 +74,23 @@ describe('application navigation', () => {
     await user.click(screen.getByRole('link', { name: /admin desk store manager/i }));
     expect(await screen.findByText("Today's overview")).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /admin desk store manager/i })).toHaveClass('profile--active');
+  });
+
+  it('opens the setup guide and navigates from its steps', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(screen.getByRole('button', { name: /need a hand/i }));
+    expect(screen.getByRole('dialog', { name: 'Setup guide' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Open Billing' }));
+    expect(await screen.findByText('Current cart')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes the setup guide with Escape', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(screen.getByRole('button', { name: /need a hand/i }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

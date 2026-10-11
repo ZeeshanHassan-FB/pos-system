@@ -39,11 +39,27 @@ describe('categories API', () => {
       name: ' Footwear ',
       description: ' Shoes and boots ',
     });
+
     expect(response.status).toBe(201);
     expect(categoryMock.create).toHaveBeenCalledWith({
       name: 'Footwear',
       description: 'Shoes and boots',
     });
+
+  });
+
+  it('updates categories and returns the updated document', async () => {
+    categoryMock.findByIdAndUpdate.mockResolvedValue({ ...category, name: 'Football' });
+    const response = await request(app)
+      .put(`/api/categories/${category._id}`)
+      .send({ name: 'Football' });
+    expect(response.status).toBe(200);
+    expect(response.body.name).toBe('Football');
+    expect(categoryMock.findByIdAndUpdate).toHaveBeenCalledWith(
+      category._id,
+      { name: 'Football' },
+      { returnDocument: 'after', runValidators: true },
+    );
   });
 
   it('rejects duplicate category names', async () => {

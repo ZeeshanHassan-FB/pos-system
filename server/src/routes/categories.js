@@ -70,7 +70,7 @@ router.put('/:id', async (request, response, next) => {
     const category = await Category.findByIdAndUpdate(
       request.params.id,
       values(request.body),
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     return category ? response.json(category) : response.status(404).json({ error: 'Category not found' });
   } catch (error) {

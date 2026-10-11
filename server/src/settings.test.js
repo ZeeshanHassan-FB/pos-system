@@ -36,7 +36,7 @@ describe('settings API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      shopName: 'Sports Shop',
+      shopName: 'Falcon Sports',
       phoneNumber: '',
       shopAddress: '',
       currency: 'PKR',
@@ -56,7 +56,7 @@ describe('settings API', () => {
     expect(settingsMock.findOneAndUpdate).toHaveBeenCalledWith(
       { key: 'shop' },
       expect.objectContaining({ $set: expect.objectContaining({ receiptPaperSize: 'A4' }) }),
-      expect.objectContaining({ upsert: true, runValidators: true }),
+      expect.objectContaining({ returnDocument: 'after', upsert: true, runValidators: true }),
     );
   });
 

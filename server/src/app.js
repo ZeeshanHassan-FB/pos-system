@@ -7,6 +7,9 @@ import productsRouter from './routes/products.js';
 import salesRouter from './routes/sales.js';
 import settingsRouter from './routes/settings.js';
 import categoriesRouter from './routes/categories.js';
+import stockMovementsRouter from './routes/stockMovements.js';
+import suppliersRouter from './routes/suppliers.js';
+import purchasesRouter from './routes/purchases.js';
 
 const app = express();
 const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -19,6 +22,9 @@ app.use('/api/products', productsRouter);
 app.use('/api/sales', salesRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/categories', categoriesRouter);
+app.use('/api/stock-movements', stockMovementsRouter);
+app.use('/api/suppliers', suppliersRouter);
+app.use('/api/purchases', purchasesRouter);
 
 app.get('/api/health', (_request, response) => {
   response.json({
@@ -47,7 +53,11 @@ app.use((error, _request, response, _next) => {
   if (error?.code === 11000) {
     const duplicateField = Object.keys(error.keyPattern || {})[0];
     return response.status(409).json({
-      error: duplicateField === 'name' ? 'Category name must be unique' : 'Barcode must be unique',
+      error: error.resource === 'supplier'
+        ? 'Supplier name must be unique'
+        : duplicateField === 'name'
+          ? 'Category name must be unique'
+          : 'Barcode must be unique',
     });
   }
 

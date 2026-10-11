@@ -23,7 +23,16 @@ describe('CategoriesPage', () => {
     expect(screen.getByText('No categories found')).toBeInTheDocument();
   });
 
-  it('creates a category and displays API errors', async () => {
+  it('shows a loading error instead of an empty catalog', async () => {
+    fetch.mockImplementationOnce(() => response({ error: 'Database unavailable' }, false, 503));
+    render(<MemoryRouter><CategoriesPage /></MemoryRouter>);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+    expect(screen.getByText('Unable to load categories')).toBeInTheDocument();
+    expect(screen.queryByText('No categories yet')).not.toBeInTheDocument();
+  });
+
+  it('creates a category and refreshes the catalog', async () => {
     const user = userEvent.setup();
     fetch
       .mockImplementationOnce(() => response([]))
@@ -31,9 +40,13 @@ describe('CategoriesPage', () => {
     render(<MemoryRouter><CategoriesPage /></MemoryRouter>);
     await screen.findByText('No categories yet');
     await user.click(screen.getByRole('button', { name: 'Add category', exact: true }));
+    expect(screen.getByRole('form', { name: 'Add category' })).toHaveClass('category-form');
+    expect(screen.getByLabelText('Description')).toHaveAttribute('rows', '4');
     await user.type(screen.getByLabelText('Category name'), 'Footwear');
     await user.click(screen.getAllByRole('button', { name: 'Add category' })[1]);
     expect(await screen.findByText('Category added successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Footwear')).toBeInTheDocument();
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('/categories'), expect.anything());
   });
 
   it('shows deletion errors from the API', async () => {

@@ -3,7 +3,7 @@ import { Check, RotateCcw, Save, Settings as SettingsIcon, X } from 'lucide-reac
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const defaultSettings = {
-  shopName: 'Sports Shop',
+  shopName: 'Spider Sports',
   phoneNumber: '',
   shopAddress: '',
   currency: 'PKR',

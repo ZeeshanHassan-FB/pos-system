@@ -133,7 +133,13 @@ export default function SalesPage() {
         )}
       </section>
 
-      {selectedSale && <SaleDetails sale={selectedSale} onClose={() => setSelectedSale(null)} />}
+      {selectedSale && (
+        <SaleDetails
+          sale={selectedSale}
+          onClose={() => setSelectedSale(null)}
+          onSaleUpdated={setSelectedSale}
+        />
+      )}
     </div>
   );
 }

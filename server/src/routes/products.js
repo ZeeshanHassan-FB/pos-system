@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
+import StockMovement from '../models/StockMovement.js';
 
 const router = express.Router();
 const productFields = ['name', 'price', 'stock', 'category', 'categoryId', 'barcode'];
@@ -114,6 +115,16 @@ router.post('/', async (request, response, next) => {
     const input = { ...request.body };
     if (category) input.category = category.name;
     const product = await Product.create(productValues(input));
+    if (product.stock > 0) {
+      await StockMovement.create({
+        productId: product._id,
+        quantity: product.stock,
+        movementType: 'initial',
+        stockBefore: 0,
+        stockAfter: product.stock,
+        reason: 'Initial stock',
+      });
+    }
     return response.status(201).json(product);
   } catch (error) {
     return next(error);
@@ -135,13 +146,29 @@ router.put('/:id', async (request, response, next) => {
     if (category === false) return response.status(400).json({ error: 'Category not found' });
     const input = { ...request.body };
     if (category) input.category = category.name;
+    const previousProduct = request.body.stock === undefined
+      ? null
+      : await Product.findById(request.params.id);
+    if (request.body.stock !== undefined && !previousProduct) {
+      return response.status(404).json({ error: 'Product not found' });
+    }
     const product = await Product.findByIdAndUpdate(
       request.params.id,
       productValues(input),
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!product) {
       return response.status(404).json({ error: 'Product not found' });
+    }
+    if (request.body.stock !== undefined && previousProduct.stock !== product.stock) {
+      await StockMovement.create({
+        productId: product._id,
+        quantity: product.stock - previousProduct.stock,
+        movementType: 'adjustment',
+        stockBefore: previousProduct.stock,
+        stockAfter: product.stock,
+        reason: 'Manual stock update',
+      });
     }
     return response.json(product);
   } catch (error) {

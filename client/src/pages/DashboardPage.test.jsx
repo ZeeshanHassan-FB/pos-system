@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from './DashboardPage';
+import { getGreeting } from '../utils/dashboard';
 
 const today = new Date();
 const todaySaleDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T12:00:00`;
@@ -39,6 +40,22 @@ describe('DashboardPage', () => {
         : url.endsWith('/sales') ? apiResponse(sales)
           : apiResponse({ lowStockThreshold: 5 })
     )));
+  });
+
+  it.each([
+    [new Date(2026, 9, 11, 8), 'Good morning'],
+    [new Date(2026, 9, 11, 14), 'Good afternoon'],
+    [new Date(2026, 9, 11, 20), 'Good evening'],
+  ])('selects the appropriate greeting for %s', (date, greeting) => {
+    expect(getGreeting(date)).toBe(greeting);
+  });
+
+  it('welcomes the saved shop by name with useful store guidance', async () => {
+    renderDashboard();
+
+    expect(await screen.findByRole('heading', { name: /Falcon Sports/ })).toBeInTheDocument();
+    expect(screen.getByText('Review sales, inventory, and store activity to keep your shop moving.')).toBeInTheDocument();
+    expect(screen.getByText('Falcon Sports workspace')).toBeInTheDocument();
   });
 
   it('calculates live summary cards, recent sales, and low stock alerts', async () => {

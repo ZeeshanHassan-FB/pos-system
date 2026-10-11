@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Edit2, FolderTree, Plus, Search, Trash2, X } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -20,21 +20,29 @@ export default function CategoriesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const loadCategories = useCallback(async (signal) => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/categories`, { signal });
+      const body = await response.json();
+      if (!response.ok) throw new Error(getErrorMessage(response, body));
+      if (!Array.isArray(body)) throw new Error('The categories response was invalid.');
+      setCategories(body);
+      setError('');
+      return true;
+    } catch (requestError) {
+      if (requestError.name !== 'AbortError') setError(requestError.message);
+      return false;
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/categories`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(getErrorMessage(response, body));
-        return body;
-      })
-      .then(setCategories)
-      .catch((requestError) => {
-        if (requestError.name !== 'AbortError') setError(requestError.message);
-      })
-      .finally(() => setLoading(false));
+    loadCategories(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadCategories]);
 
   const filteredCategories = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -75,11 +83,8 @@ export default function CategoriesPage() {
       );
       const body = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
-      setCategories((current) => (
-        editingCategory
-          ? current.map((category) => (category._id === body._id ? body : category))
-          : [...current, body].sort((left, right) => left.name.localeCompare(right.name))
-      ));
+      const refreshed = await loadCategories();
+      if (!refreshed) return;
       setFormOpen(false);
       setNotice(editingCategory ? 'Category updated successfully.' : 'Category added successfully.');
     } catch (requestError) {
@@ -97,7 +102,8 @@ export default function CategoriesPage() {
       const response = await fetch(`${API_URL}/categories/${category._id}`, { method: 'DELETE' });
       const body = response.status === 204 ? null : await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
-      setCategories((current) => current.filter((item) => item._id !== category._id));
+      const refreshed = await loadCategories();
+      if (!refreshed) return;
       setNotice('Category deleted successfully.');
     } catch (requestError) {
       setError(requestError.message);
@@ -115,15 +121,15 @@ export default function CategoriesPage() {
       {isFormOpen && (
         <section className="panel category-form-panel" aria-labelledby="category-form-title">
           <div className="panel-heading"><div><h2 id="category-form-title">{editingCategory ? 'Edit category' : 'Add category'}</h2><p>Use a clear name so products are easy to find.</p></div><button className="icon-button" type="button" aria-label="Close category form" onClick={() => setFormOpen(false)}><X size={18} /></button></div>
-          <form className="category-form" onSubmit={submitForm}>
-            <label>Category name<input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required /></label>
-            <label>Description<textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows="3" placeholder="Optional description" /></label>
-            <div className="product-form-actions"><button className="secondary-button" type="button" onClick={() => setFormOpen(false)}>Cancel</button><button className="primary-button" type="submit" disabled={isSaving}>{isSaving ? 'Saving…' : editingCategory ? 'Save changes' : 'Add category'}</button></div>
+          <form className="category-form" aria-labelledby="category-form-title" onSubmit={submitForm}>
+            <label htmlFor="category-name">Category name<input id="category-name" name="name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required /></label>
+            <label htmlFor="category-description">Description<textarea id="category-description" name="description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows="4" placeholder="Optional description" /></label>
+            <div className="category-form-actions"><button className="secondary-button" type="button" onClick={() => setFormOpen(false)}>Cancel</button><button className="primary-button" type="submit" disabled={isSaving}>{isSaving ? 'Saving…' : editingCategory ? 'Save changes' : 'Add category'}</button></div>
           </form>
         </section>
       )}
       <section className="panel products-panel">
-        <div className="panel-heading products-heading"><div><h2>Category catalog</h2><p>{categories.length} {categories.length === 1 ? 'category' : 'categories'} available</p></div><label className="search-field"><Search size={16} /><span className="sr-only">Search categories by name</span><input placeholder="Search by name" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>
+        <div className="panel-heading products-heading"><div><h2>Category catalog</h2><p>{isLoading ? 'Loading categories…' : error ? 'Unable to load categories' : `${categories.length} ${categories.length === 1 ? 'category' : 'categories'} available`}</p></div><label className="search-field"><Search size={16} /><span className="sr-only">Search categories by name</span><input placeholder="Search by name" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>
         {isLoading && <div className="table-state">Loading categories…</div>}
         {!isLoading && !error && filteredCategories.length === 0 && <div className="table-state"><div className="empty-icon"><FolderTree size={21} /></div><h3>{search ? 'No categories found' : 'No categories yet'}</h3><p>{search ? 'Try a different category name.' : 'Add a category to organize your products.'}</p></div>}
         {!isLoading && !error && filteredCategories.length > 0 && <div className="table-wrapper"><table><thead><tr><th>Name</th><th>Description</th><th>Created</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filteredCategories.map((category) => <tr key={category._id}><td><strong>{category.name}</strong></td><td>{category.description || '—'}</td><td>{new Date(category.createdAt).toLocaleDateString()}</td><td><div className="table-actions"><button className="table-action" type="button" aria-label={`Edit ${category.name}`} onClick={() => openEditForm(category)}><Edit2 size={14} /></button><button className="table-action table-action--danger" type="button" aria-label={`Delete ${category.name}`} onClick={() => deleteCategory(category)}><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>}

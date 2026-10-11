@@ -12,10 +12,12 @@ import {
   Settings,
 } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
+import { getGreeting } from '../utils/dashboard';
 import SaleDetails from '../components/SaleDetailsModal';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+const DEFAULT_SHOP_NAME = 'Spider Sports';
 
 function getErrorMessage(response, body) {
   if (body?.error) return body.error;
@@ -58,6 +60,13 @@ export default function DashboardPage() {
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedSale, setSelectedSale] = useState(null);
+  const [shopName, setShopName] = useState(DEFAULT_SHOP_NAME);
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,6 +90,9 @@ export default function DashboardPage() {
         setProducts(productsBody);
         setSales(salesBody);
         setLowStockThreshold(settingsBody.lowStockThreshold);
+        if (typeof settingsBody.shopName === 'string' && settingsBody.shopName.trim()) {
+          setShopName(settingsBody.shopName.trim());
+        }
         setApiStatus('online');
       })
       .catch((requestError) => {
@@ -113,7 +125,7 @@ export default function DashboardPage() {
   return (
     <div className="page">
       <header className="topbar">
-        <div><span className="eyebrow">Workspace</span><h1>Good morning</h1><p>Here is what is happening in your store today.</p></div>
+        <div><span className="eyebrow">{shopName} workspace</span><h1>{getGreeting(currentTime)}, {shopName}</h1><p>Review sales, inventory, and store activity to keep your shop moving.</p></div>
         <div className="topbar-actions"><div className={`connection-pill connection-pill--${apiStatus}`}><Activity size={15} /><span>{apiStatus === 'online' ? 'Data connected' : apiStatus === 'offline' ? 'Data unavailable' : 'Loading data'}</span></div><NavLink className="icon-button" aria-label="Open settings" to="/settings"><Settings size={19} /></NavLink></div>
       </header>
 

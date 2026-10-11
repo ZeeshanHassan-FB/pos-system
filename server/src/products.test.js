@@ -11,12 +11,18 @@ const productMock = vi.hoisted(() => ({
 const categoryMock = vi.hoisted(() => ({
   findById: vi.fn(),
 }));
+const stockMovementMock = vi.hoisted(() => ({
+  create: vi.fn(),
+}));
 
 vi.mock('./models/Product.js', () => ({
   default: productMock,
 }));
 vi.mock('./models/Category.js', () => ({
   default: categoryMock,
+}));
+vi.mock('./models/StockMovement.js', () => ({
+  default: stockMovementMock,
 }));
 
 import app from './app.js';
@@ -33,6 +39,7 @@ const product = {
 describe('products API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    productMock.findById.mockResolvedValue(product);
   });
 
   it('assigns a valid managed category to a product', async () => {
@@ -91,6 +98,26 @@ describe('products API', () => {
       category: 'Stationery',
       barcode: 'NB-001',
     });
+    expect(stockMovementMock.create).toHaveBeenCalledWith({
+      productId: product._id,
+      quantity: 12,
+      movementType: 'initial',
+      stockBefore: 0,
+      stockAfter: 12,
+      reason: 'Initial stock',
+    });
+  });
+
+  it('creates a zero-stock product without an initial movement', async () => {
+    const zeroStockProduct = { ...product, stock: 0 };
+    productMock.create.mockResolvedValue(zeroStockProduct);
+
+    const response = await request(app)
+      .post('/api/products')
+      .send({ ...zeroStockProduct, _id: undefined });
+
+    expect(response.status).toBe(201);
+    expect(stockMovementMock.create).not.toHaveBeenCalled();
   });
 
   it('rejects invalid product input', async () => {
@@ -121,6 +148,7 @@ describe('products API', () => {
   });
 
   it('updates a product', async () => {
+    productMock.findById.mockResolvedValue(product);
     productMock.findByIdAndUpdate.mockResolvedValue({ ...product, stock: 10 });
 
     const response = await request(app)
@@ -132,8 +160,35 @@ describe('products API', () => {
     expect(productMock.findByIdAndUpdate).toHaveBeenCalledWith(
       product._id,
       { stock: 10 },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
+    expect(stockMovementMock.create).toHaveBeenCalledWith({
+      productId: product._id,
+      quantity: -2,
+      movementType: 'adjustment',
+      stockBefore: 12,
+      stockAfter: 10,
+      reason: 'Manual stock update',
+    });
+  });
+
+  it('records a positive manual stock adjustment', async () => {
+    productMock.findById.mockResolvedValue({ ...product, stock: 10 });
+    productMock.findByIdAndUpdate.mockResolvedValue({ ...product, stock: 15 });
+
+    const response = await request(app)
+      .put(`/api/products/${product._id}`)
+      .send({ stock: 15 });
+
+    expect(response.status).toBe(200);
+    expect(stockMovementMock.create).toHaveBeenCalledWith({
+      productId: product._id,
+      quantity: 5,
+      movementType: 'adjustment',
+      stockBefore: 10,
+      stockAfter: 15,
+      reason: 'Manual stock update',
+    });
   });
 
   it('deletes a product', async () => {

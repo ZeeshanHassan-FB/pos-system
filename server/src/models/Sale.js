@@ -27,6 +27,16 @@ const saleItemSchema = new mongoose.Schema(
         message: 'Quantity must be a positive integer',
       },
     },
+    returnedQuantity: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Returned quantity must be a non-negative integer',
+      },
+    },
     subtotal: {
       type: Number,
       required: true,

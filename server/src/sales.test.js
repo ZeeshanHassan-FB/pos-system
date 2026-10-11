@@ -1,4 +1,5 @@
 import request from 'supertest';
+import mongoose from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const productMock = vi.hoisted(() => ({
@@ -8,6 +9,16 @@ const productMock = vi.hoisted(() => ({
 const saleMock = vi.hoisted(() => ({
   create: vi.fn(),
   find: vi.fn(),
+  findOne: vi.fn(),
+  updateOne: vi.fn(),
+}));
+const saleReturnMock = vi.hoisted(() => ({
+  create: vi.fn(),
+  find: vi.fn(),
+  findOne: vi.fn(),
+}));
+const stockMovementMock = vi.hoisted(() => ({
+  create: vi.fn(),
 }));
 const sessionMock = vi.hoisted(() => ({
   withTransaction: vi.fn(),
@@ -16,6 +27,8 @@ const sessionMock = vi.hoisted(() => ({
 
 vi.mock('./models/Product.js', () => ({ default: productMock }));
 vi.mock('./models/Sale.js', () => ({ default: saleMock }));
+vi.mock('./models/SaleReturn.js', () => ({ default: saleReturnMock }));
+vi.mock('./models/StockMovement.js', () => ({ default: stockMovementMock }));
 vi.mock('./models/Settings.js', () => ({ default: {} }));
 vi.mock('./models/Category.js', () => ({ default: { findById: vi.fn() } }));
 vi.mock('mongoose', () => ({
@@ -42,6 +55,10 @@ function createQuery(result) {
   };
 }
 
+function createSessionQuery(result) {
+  return { session: vi.fn().mockResolvedValue(result) };
+}
+
 describe('sales API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,6 +66,15 @@ describe('sales API', () => {
     sessionMock.endSession.mockResolvedValue();
     productMock.find.mockReturnValue(createQuery([product]));
     productMock.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    saleMock.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    saleReturnMock.findOne.mockResolvedValue(null);
+    saleReturnMock.create.mockResolvedValue([{
+      returnId: 'return-123',
+      saleId: 'sale-123',
+      requestId: 'request-123',
+      refundTotal: 5000,
+      reason: 'Customer return',
+    }]);
     saleMock.create.mockResolvedValue([{
       saleId: 'sale-123',
       items: [{
@@ -60,6 +86,7 @@ describe('sales API', () => {
       }],
       grandTotal: 5000,
     }]);
+    stockMovementMock.create.mockResolvedValue([]);
   });
 
   it('validates cart data before starting a transaction', async () => {
@@ -96,6 +123,54 @@ describe('sales API', () => {
       }],
       { session: sessionMock },
     );
+    expect(stockMovementMock.create).toHaveBeenCalledWith(
+      [{
+        productId,
+        quantity: -2,
+        movementType: 'sale',
+        stockBefore: 5,
+        stockAfter: 3,
+        saleId: 'sale-123',
+        reason: 'Sale checkout',
+      }],
+      { session: sessionMock },
+    );
+  });
+
+  it('rolls back stock and sale creation when movement creation fails', async () => {
+    let persistedStock = product.stock;
+    const persistedSales = [];
+    const originalStock = persistedStock;
+    sessionMock.withTransaction.mockImplementation(async (callback) => {
+      try {
+        await callback();
+      } catch (error) {
+        persistedStock = originalStock;
+        persistedSales.length = 0;
+        throw error;
+      }
+    });
+    productMock.updateOne.mockImplementation(async (_filter, update) => {
+      persistedStock += update.$inc.stock;
+      return { modifiedCount: 1 };
+    });
+    saleMock.create.mockImplementation(async (documents) => {
+      persistedSales.push(...documents);
+      return [{ ...documents[0], saleId: 'sale-rollback' }];
+    });
+    stockMovementMock.create.mockRejectedValue(new Error('movement write failed'));
+
+    const response = await request(app)
+      .post('/api/sales')
+      .send({ items: [{ productId, quantity: 2 }] });
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: 'Internal server error' });
+    expect(persistedStock).toBe(5);
+    expect(persistedSales).toEqual([]);
+    expect(productMock.updateOne).toHaveBeenCalled();
+    expect(saleMock.create).toHaveBeenCalled();
+    expect(stockMovementMock.create).toHaveBeenCalled();
   });
 
   it('rejects insufficient stock without saving a sale', async () => {
@@ -109,6 +184,142 @@ describe('sales API', () => {
     expect(response.body.error).toContain('Insufficient stock');
     expect(productMock.updateOne).not.toHaveBeenCalled();
     expect(saleMock.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a return using the original sale price and restores stock atomically', async () => {
+    const returnSale = {
+      saleId: 'sale-123',
+      saleDate: '2026-10-11T00:00:00.000Z',
+      items: [{
+        productId,
+        productName: 'Match Ball',
+        unitPrice: 2500,
+        quantity: 2,
+        returnedQuantity: 0,
+        subtotal: 5000,
+      }],
+      grandTotal: 5000,
+    };
+    saleMock.findOne.mockReturnValue(createSessionQuery(returnSale));
+    saleReturnMock.create.mockImplementation(async (documents) => documents);
+
+    const response = await request(app)
+      .post('/api/sales/sale-123/returns')
+      .send({ requestId: 'request-123', reason: 'Customer return', items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(201);
+    expect(response.body.return.refundTotal).toBe(2500);
+    expect(saleMock.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        saleId: 'sale-123',
+        items: {
+          $elemMatch: expect.objectContaining({ productId, $or: expect.any(Array) }),
+        },
+      }),
+      { $inc: { 'items.$[item].returnedQuantity': 1 } },
+      expect.objectContaining({ session: sessionMock }),
+    );
+    expect(productMock.updateOne).toHaveBeenCalledWith(
+      { _id: productId },
+      { $inc: { stock: 1 } },
+      { session: sessionMock },
+    );
+    expect(saleReturnMock.create).toHaveBeenCalledWith(
+      [expect.objectContaining({
+        saleId: 'sale-123',
+        requestId: 'request-123',
+        refundTotal: 2500,
+        reason: 'Customer return',
+      })],
+      { session: sessionMock },
+    );
+    expect(stockMovementMock.create).toHaveBeenCalledWith(
+      [expect.objectContaining({
+        productId,
+        quantity: 1,
+        movementType: 'return',
+        saleId: 'sale-123',
+      })],
+      { session: sessionMock },
+    );
+  });
+
+  it('rejects a return beyond the remaining quantity', async () => {
+    saleMock.findOne.mockReturnValue(createSessionQuery({
+      saleId: 'sale-123',
+      items: [{ ...product, productId, quantity: 2, returnedQuantity: 1, subtotal: 5000 }],
+      grandTotal: 5000,
+    }));
+
+    const response = await request(app)
+      .post('/api/sales/sale-123/returns')
+      .send({ requestId: 'request-123', reason: 'Too many', items: [{ productId, quantity: 2 }] });
+
+    expect(response.status).toBe(409);
+    expect(saleMock.updateOne).not.toHaveBeenCalled();
+    expect(productMock.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing record for a duplicate request ID', async () => {
+    const existingReturn = { returnId: 'return-123', saleId: 'sale-123', requestId: 'request-123' };
+    saleReturnMock.findOne.mockResolvedValue(existingReturn);
+
+    const response = await request(app)
+      .post('/api/sales/sale-123/returns')
+      .send({ requestId: 'request-123', reason: 'Duplicate', items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ return: existingReturn, duplicate: true });
+    expect(mongoose.startSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ requestId: '', reason: 'Reason', items: [{ productId, quantity: 1 }] }, 'Return request ID is required'],
+    [{ requestId: 'request-123', reason: '', items: [{ productId, quantity: 1 }] }, 'Return reason is required'],
+    [{ requestId: 'request-123', reason: 'Reason', items: [{ productId, quantity: 0 }] }, 'Each return quantity must be a positive integer'],
+  ])('rejects invalid return input', async (body, error) => {
+    const response = await request(app).post('/api/sales/sale-123/returns').send(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error });
+  });
+
+  it('rolls back a return when movement creation fails', async () => {
+    const returnSale = {
+      saleId: 'sale-123',
+      items: [{ productId, productName: 'Match Ball', unitPrice: 2500, quantity: 2, returnedQuantity: 0 }],
+      grandTotal: 5000,
+    };
+    let persistedStock = product.stock;
+    let persistedReturnedQuantity = 0;
+    sessionMock.withTransaction.mockImplementation(async (callback) => {
+      try {
+        await callback();
+      } catch (error) {
+        persistedStock = product.stock;
+        persistedReturnedQuantity = 0;
+        throw error;
+      }
+    });
+    saleMock.findOne.mockReturnValue(createSessionQuery(returnSale));
+    saleMock.updateOne.mockImplementation(async () => {
+      persistedReturnedQuantity = 1;
+      return { modifiedCount: 1 };
+    });
+    productMock.updateOne.mockImplementation(async () => {
+      persistedStock += 1;
+      return { modifiedCount: 1 };
+    });
+    stockMovementMock.create.mockRejectedValue(new Error('movement write failed'));
+
+    const response = await request(app)
+      .post('/api/sales/sale-123/returns')
+      .send({ requestId: 'request-rollback', reason: 'Damaged', items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(500);
+    expect(persistedStock).toBe(5);
+    expect(persistedReturnedQuantity).toBe(0);
+    expect(saleReturnMock.create).toHaveBeenCalled();
   });
 
   it('lists previous sales', async () => {

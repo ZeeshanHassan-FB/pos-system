@@ -8,6 +8,9 @@ import SalesPage from './pages/SalesPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDeskPage from './pages/AdminDeskPage';
 import CategoriesPage from './pages/CategoriesPage';
+import StockMovementsPage from './pages/StockMovementsPage';
+import SuppliersPage from './pages/SuppliersPage';
+import PurchasesPage from './pages/PurchasesPage';
 
 function App() {
   return (
@@ -18,6 +21,9 @@ function App() {
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/billing" element={<BillingPage />} />
         <Route path="/sales" element={<SalesPage />} />
+        <Route path="/stock-movements" element={<StockMovementsPage />} />
+        <Route path="/suppliers" element={<SuppliersPage />} />
+        <Route path="/purchases" element={<PurchasesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin-desk" element={<AdminDeskPage />} />
       </Route>

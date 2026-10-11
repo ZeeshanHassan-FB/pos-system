@@ -15,6 +15,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -63,9 +64,17 @@ export default function ProductsPage() {
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return products;
-    return products.filter((product) => product.name.toLowerCase().includes(query));
-  }, [products, search]);
+    const selectedCategoryName = categories.find(
+      (category) => category._id === selectedCategory,
+    )?.name.trim().toLowerCase();
+    return products.filter((product) => {
+      const matchesSearch = !query || product.name.toLowerCase().includes(query);
+      const matchesCategory = !selectedCategory
+        || product.categoryId === selectedCategory
+        || product.category?.trim().toLowerCase() === selectedCategoryName;
+      return matchesSearch && matchesCategory;
+    });
+  }, [categories, products, search, selectedCategory]);
 
   function openAddForm() {
     setEditingProduct(null);
@@ -186,9 +195,9 @@ export default function ProductsPage() {
             </button>
           </div>
           <form className="product-form" onSubmit={submitForm}>
-            <label>Product name<input name="name" value={form.name} onChange={updateField} required /></label>
-            <label>Price<input name="price" type="number" min="0" step="0.01" value={form.price} onChange={updateField} required /></label>
-            <label>Stock<input name="stock" type="number" min="0" step="1" value={form.stock} onChange={updateField} required /></label>
+            <label>Product name<input name="name" value={form.name} onChange={updateField} placeholder="e.g. Match football" required /></label>
+            <label>Price<input name="price" type="number" min="0" step="0.01" value={form.price} onChange={updateField} placeholder="0.00" required /></label>
+            <label>Stock<input name="stock" type="number" min="0" step="1" value={form.stock} onChange={updateField} placeholder="0" required /></label>
             <label>Category
               <select name="categoryId" value={form.categoryId || ''} onChange={(event) => {
                 const selected = categories.find((category) => category._id === event.target.value);
@@ -199,7 +208,7 @@ export default function ProductsPage() {
                 {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
               </select>
             </label>
-            <label>Barcode<input name="barcode" value={form.barcode} onChange={updateField} /></label>
+            <label>Barcode<input name="barcode" value={form.barcode} onChange={updateField} placeholder="Optional" /></label>
             <div className="product-form-actions">
               <button className="secondary-button" type="button" onClick={closeForm}>Cancel</button>
               <button className="primary-button" type="submit" disabled={isSaving}>
@@ -218,14 +227,21 @@ export default function ProductsPage() {
             <span className="sr-only">Search products by name</span>
             <input placeholder="Search by name" value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
+          <label className="category-filter">
+            <span>Category</span>
+            <select aria-label="Filter by category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
+              <option value="">All Categories</option>
+              {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
+            </select>
+          </label>
         </div>
 
         {isLoading && <div className="table-state">Loading products…</div>}
         {!isLoading && !error && filteredProducts.length === 0 && (
           <div className="table-state">
             <div className="empty-icon"><Package size={21} /></div>
-            <h3>{search ? 'No products found' : 'No products yet'}</h3>
-            <p>{search ? 'Try a different product name.' : 'Add your first product to start building the catalog.'}</p>
+            <h3>{search || selectedCategory ? 'No products found' : 'No products yet'}</h3>
+            <p>{search || selectedCategory ? 'Try a different search or category.' : 'Add your first product to start building the catalog.'}</p>
           </div>
         )}
         {!isLoading && filteredProducts.length > 0 && (

@@ -341,7 +341,7 @@ function ReceiptModal({ sale, isPrinting, onClose, onPrint }) {
           <section className="receipt-print-root" aria-labelledby="receipt-title">
             <div className="receipt-paper">
               <header className="receipt-header">
-                <h2 id="receipt-title">SPORTS SHOP</h2>
+                <h2 id="receipt-title">SPIDER SPORTS</h2>
                 <p>SALES RECEIPT</p>
               </header>
               <div className="receipt-rule" />

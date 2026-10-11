@@ -19,7 +19,7 @@ function response(body, ok = true, status = 200) {
 
 describe('ProductsPage', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(() => response([product])));
+    vi.stubGlobal('fetch', vi.fn((url) => response(url.includes('/categories') ? [] : [product])));
   });
 
   function renderProducts(initialEntries = ['/products']) {
@@ -33,6 +33,47 @@ describe('ProductsPage', () => {
     expect(await screen.findByText('Notebook')).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText('Search by name'), 'pen');
     expect(screen.getByText('No products found')).toBeInTheDocument();
+  });
+
+  it('filters products by category while keeping uncategorized products in All Categories', async () => {
+    const user = userEvent.setup();
+    const football = { _id: 'category-1', name: 'Football' };
+    const products = [
+      product,
+      { ...product, _id: 'product-2', name: 'Match Ball', category: 'Football', categoryId: football._id },
+      { ...product, _id: 'product-3', name: 'Water Bottle', category: undefined, categoryId: undefined },
+      { ...product, _id: 'product-4', name: 'Football Studs', category: 'Football', categoryId: football._id },
+      { ...product, _id: 'product-5', name: 'GK Gloves', category: 'Football', categoryId: football._id },
+      { ...product, _id: 'product-6', name: 'Football Socks', category: 'Football', categoryId: football._id },
+      { ...product, _id: 'product-7', name: 'Football Size 4', category: 'Football', categoryId: football._id },
+      { ...product, _id: 'product-8', name: 'Football Size 5', category: 'Football', categoryId: football._id },
+    ];
+    fetch
+      .mockImplementationOnce(() => response(products))
+      .mockImplementationOnce(() => response([football]));
+    renderProducts();
+
+    expect(await screen.findByText('Match Ball')).toBeInTheDocument();
+    expect(screen.getByText('Water Bottle')).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by category' }), football._id);
+    expect(screen.getAllByRole('row')).toHaveLength(7);
+    expect(screen.getByText('Football Size 5')).toBeInTheDocument();
+    expect(screen.queryByText('Notebook')).not.toBeInTheDocument();
+    expect(screen.queryByText('Water Bottle')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by category' }), '');
+    expect(screen.getByText('Water Bottle')).toBeInTheDocument();
+  });
+
+  it('shows the product form controls with accessible labels and placeholders', async () => {
+    const user = userEvent.setup();
+    renderProducts();
+    await screen.findByText('Notebook');
+    await user.click(screen.getAllByRole('button', { name: 'Add product' })[0]);
+    expect(screen.getByLabelText('Product name')).toBeRequired();
+    expect(screen.getByLabelText('Product name')).toHaveAttribute('placeholder', 'e.g. Match football');
+    expect(screen.getByLabelText('Price')).toHaveAttribute('type', 'number');
+    expect(screen.getByRole('combobox', { name: 'Category' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Barcode')).toBeInTheDocument();
   });
 
   it('creates a product from the form', async () => {

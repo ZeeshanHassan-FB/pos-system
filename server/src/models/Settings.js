@@ -12,7 +12,7 @@ const settingsSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      default: 'Sports Shop',
+      default: 'Spider Sports',
     },
     phoneNumber: {
       type: String,

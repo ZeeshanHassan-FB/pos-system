@@ -3,13 +3,22 @@ import Settings from '../models/Settings.js';
 
 const router = express.Router();
 const defaultSettings = {
-  shopName: 'Sports Shop',
+  shopName: 'Spider Sports',
   phoneNumber: '',
   shopAddress: '',
   currency: 'PKR',
   receiptPaperSize: '80mm',
   lowStockThreshold: 5,
 };
+const legacyDefaultShopNames = new Set(['Sports Shop', 'Falcon Sports']);
+
+function settingsResponse(settings) {
+  const savedShopName = settings?.shopName;
+  const shopName = !savedShopName || legacyDefaultShopNames.has(savedShopName)
+    ? defaultSettings.shopName
+    : savedShopName;
+  return { ...defaultSettings, ...settings, shopName };
+}
 
 function validateSettingsInput(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -55,7 +64,7 @@ function settingsValues(input) {
 router.get('/', async (_request, response, next) => {
   try {
     const settings = await Settings.findOne({ key: 'shop' }).lean();
-    return response.json({ ...defaultSettings, ...settings });
+    return response.json(settingsResponse(settings));
   } catch (error) {
     return next(error);
   }
@@ -71,9 +80,9 @@ router.put('/', async (request, response, next) => {
     const settings = await Settings.findOneAndUpdate(
       { key: 'shop' },
       { $set: values, $setOnInsert: { key: 'shop' } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true },
     ).lean();
-    return response.json({ ...defaultSettings, ...settings });
+    return response.json(settingsResponse(settings));
   } catch (error) {
     return next(error);
   }

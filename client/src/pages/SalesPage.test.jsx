@@ -27,7 +27,9 @@ function apiResponse(body, ok = true, status = 200) {
 
 describe('SalesPage', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(() => apiResponse(sales)));
+    vi.stubGlobal('fetch', vi.fn((url) => (
+      url.includes('/returns') ? apiResponse([]) : apiResponse(sales)
+    )));
   });
 
   it('loads sales and displays calculated quantities and PKR totals', async () => {
@@ -79,6 +81,42 @@ describe('SalesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close sale details' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits a return from sale details and refreshes the displayed sale', async () => {
+    const user = userEvent.setup();
+    const updatedSale = {
+      ...sales[0],
+      items: sales[0].items.map((item, index) => (
+        index === 0 ? { ...item, returnedQuantity: 1 } : item
+      )),
+    };
+    fetch
+      .mockImplementationOnce(() => apiResponse(sales))
+      .mockImplementationOnce(() => apiResponse([]))
+      .mockImplementationOnce(() => apiResponse({
+        return: {
+          returnId: 'return-1',
+          refundTotal: 1250,
+          reason: 'Wrong size',
+          createdAt: '2026-10-11T10:00:00.000Z',
+        },
+        sale: updatedSale,
+      }, true, 201));
+    render(<SalesPage />);
+    await screen.findByText('sale-new');
+    await user.click(screen.getByRole('button', { name: 'View details for sale sale-new' }));
+    await user.click(screen.getByRole('button', { name: /return items/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Match Ball/ }));
+    await user.type(screen.getByLabelText('Return reason'), 'Wrong size');
+    await user.click(screen.getByRole('button', { name: 'Confirm return' }));
+
+    expect(await screen.findByText('Wrong size')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Returned 1');
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/sales/sale-new/returns'),
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 });
