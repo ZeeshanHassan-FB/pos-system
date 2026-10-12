@@ -1,23 +1,22 @@
 # Spider Sports POS
 
-A small, maintainable point-of-sale system built with the MERN stack. This repository is being developed in independently verifiable stages for a university project.
+A point-of-sale and inventory management web app built with the MERN stack (MongoDB, Express, React, and Node.js) for Spider Sports.
 
-## Stage 1: foundation
+## What's included
 
-The current stage includes:
-
-- A Vite + React client with a responsive dashboard shell.
-- A separate Express API with a `/api/health` endpoint.
-- A shared visual foundation for navigation, cards, panels, states, focus styles, and responsive layouts.
-- Honest empty and unavailable data states; no business data is mocked.
-- Basic client and server tests, ESLint configuration, and a production build.
-
-MongoDB, products, checkout, inventory, and sales are intentionally not implemented yet.
+- **Authentication & roles:** Session-based sign-in with `admin` and `cashier` roles.
+- **Dashboard & Admin Desk:** Daily revenue, sales count, low-stock alerts, and recent activity.
+- **Catalog:** Product and category management with barcode/SKU validation.
+- **Billing & receipts:** POS checkout with tax/discount support, payment tracking, and printable thermal receipts.
+- **Sales & returns:** Transaction history and item returns that automatically restore stock.
+- **Inventory & purchasing (Admin):** Stock movement audit log, supplier list, and purchase orders (`draft` to `received`).
+- **Store settings (Admin):** Shop name, currency, tax rate, receipt footer, and staff account management.
 
 ## Requirements
 
-- Node.js 20.19+ (Node.js 22 LTS is recommended)
+- Node.js 20.19+ (Node.js 22 LTS recommended)
 - npm 10+
+- MongoDB Atlas cluster or local MongoDB replica set (transactions are used for checkout and stock updates)
 
 ## Setup
 
@@ -28,11 +27,20 @@ npm install
 cp .env.example .env
 ```
 
-The example environment file contains local development values only. Do not put MongoDB credentials in the client or commit a real `.env` file.
+Update `.env` with your `MONGODB_URI`. Keep real credentials out of Git and never put `MONGODB_URI` in client `VITE_*` variables.
+
+To create the first admin account:
+
+```bash
+ADMIN_USERNAME=admin \
+ADMIN_DISPLAY_NAME="Store Admin" \
+ADMIN_PASSWORD="your-password" \
+npm run create-admin --workspace server
+```
 
 ## Run the project
 
-Run both applications with one command:
+Run both client and server together:
 
 ```bash
 npm run dev
@@ -42,10 +50,8 @@ Or run them separately:
 
 ```bash
 npm run dev --workspace server   # API: http://localhost:5000
-npm run dev --workspace client   # UI: http://localhost:5173
+npm run dev --workspace client   # UI:  http://localhost:5173
 ```
-
-The client reads `VITE_API_URL` and defaults to `http://localhost:5000/api`. The server reads `PORT` and `CLIENT_ORIGIN`.
 
 ## Checks
 
@@ -55,10 +61,12 @@ npm run lint
 npm run build
 ```
 
-## Stage 1 verification
+## Deploying (Vercel or Netlify)
 
-1. Open `http://localhost:5173`.
-2. Confirm the dashboard displays the responsive shell and explicitly shows that business data is not available yet.
-3. Confirm the status pill changes to **API connected** while the server is running.
-4. Stop the server and refresh the client to confirm it shows **API unavailable** rather than fake data.
-5. Resize the browser to check the collapsible mobile navigation and responsive metric layout.
+The frontend (`client/`) can be deployed to Vercel or Netlify while the Express API (`server/`) runs on a Node host (Render, Railway, Fly.io, etc.):
+
+- **Build command:** `npm run build --workspace client`
+- **Output / Publish directory:** `client/dist`
+- **Frontend environment variable:** set `VITE_API_URL` to your backend URL (e.g. `https://your-api.example.com/api`).
+- **SPA routing:** configure a rewrite so all routes (`/*`) serve `/index.html`.
+- **Backend environment variables:** set `CLIENT_ORIGIN` to your Vercel/Netlify URL, and when frontend and backend are on different domains over HTTPS, set `AUTH_COOKIE_SECURE=true`, `AUTH_COOKIE_SAMESITE=None`, and `TRUST_PROXY=1`.
