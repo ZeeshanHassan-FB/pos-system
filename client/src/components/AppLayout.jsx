@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
-  Boxes,
   CircleHelp,
   ClipboardPenLine,
   Tags,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth/useAuth';
+import SpiderMark from './SpiderMark';
 
 const DEFAULT_SHOP_NAME = 'Spider Sports';
 
@@ -89,8 +89,8 @@ export default function AppLayout() {
       )}
       <aside className={`sidebar ${isSidebarOpen ? 'sidebar--open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark"><Boxes size={21} strokeWidth={2.4} /></div>
-          <div><strong>{shopName}</strong><span>POS workspace</span></div>
+          <div className="brand-mark"><SpiderMark size={22} /></div>
+          <div className="brand-copy"><strong>{shopName}</strong><span>POS workspace</span></div>
           <button className="sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}>
             <X size={19} />
           </button>

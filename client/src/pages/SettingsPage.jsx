@@ -102,7 +102,7 @@ export default function SettingsPage() {
       {isLoading ? <div className="settings-loading" role="status">Loading settings…</div> : (
         <form onSubmit={saveSettings}>
           <section className="panel settings-panel" aria-labelledby="shop-information-title">
-            <div className="panel-heading"><div><h2 id="shop-information-title">Shop information</h2><p>These details can be used on future receipts and store communications.</p></div><SettingsIcon size={20} color="#5f9186" /></div>
+            <div className="panel-heading"><div><h2 id="shop-information-title">Shop information</h2><p>These details can be used on future receipts and store communications.</p></div><SettingsIcon size={20} color="var(--accent-primary)" /></div>
             <div className="settings-form-grid">
               <label>Shop name<input name="shopName" value={settings.shopName} onChange={updateField} required /></label>
               <label>Phone number<input name="phoneNumber" value={settings.phoneNumber} onChange={updateField} placeholder="Optional" /></label>
