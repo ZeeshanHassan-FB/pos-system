@@ -53,9 +53,9 @@ describe('DashboardPage', () => {
   it('welcomes the saved shop by name with useful store guidance', async () => {
     renderDashboard();
 
-    expect(await screen.findByRole('heading', { name: /Falcon Sports/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Spider Sports/ })).toBeInTheDocument();
     expect(screen.getByText('Review sales, inventory, and store activity to keep your shop moving.')).toBeInTheDocument();
-    expect(screen.getByText('Falcon Sports workspace')).toBeInTheDocument();
+    expect(screen.getByText('Spider Sports workspace')).toBeInTheDocument();
   });
 
   it('calculates live summary cards, recent sales, and low stock alerts', async () => {

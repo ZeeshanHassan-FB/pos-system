@@ -42,7 +42,7 @@ describe('SettingsPage', () => {
     vi.stubGlobal('fetch', vi.fn(() => apiResponse({})));
     render(<SettingsPage />);
 
-    expect(await screen.findByDisplayValue('Falcon Sports')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Spider Sports')).toBeInTheDocument();
     expect(screen.getByDisplayValue('5')).toBeInTheDocument();
     expect(screen.getByDisplayValue('80mm thermal')).toBeInTheDocument();
   });

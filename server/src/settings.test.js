@@ -7,6 +7,10 @@ const settingsMock = vi.hoisted(() => ({
 }));
 
 vi.mock('./models/Settings.js', () => ({ default: settingsMock }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 
 import app from './app.js';
 
@@ -36,7 +40,7 @@ describe('settings API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      shopName: 'Falcon Sports',
+      shopName: 'Spider Sports',
       phoneNumber: '',
       shopAddress: '',
       currency: 'PKR',

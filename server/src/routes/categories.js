@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
+import { requireRoles } from '../middleware/authentication.js';
 
 const router = express.Router();
 
@@ -52,7 +53,7 @@ router.get('/:id', async (request, response, next) => {
   }
 });
 
-router.post('/', async (request, response, next) => {
+router.post('/', requireRoles('admin'), async (request, response, next) => {
   const validationError = validateInput(request.body);
   if (validationError) return response.status(400).json({ error: validationError });
   try {
@@ -62,7 +63,7 @@ router.post('/', async (request, response, next) => {
   }
 });
 
-router.put('/:id', async (request, response, next) => {
+router.put('/:id', requireRoles('admin'), async (request, response, next) => {
   if (!mongoose.isValidObjectId(request.params.id)) return invalidId(response);
   const validationError = validateInput(request.body, { partial: true });
   if (validationError) return response.status(400).json({ error: validationError });
@@ -78,7 +79,7 @@ router.put('/:id', async (request, response, next) => {
   }
 });
 
-router.delete('/:id', async (request, response, next) => {
+router.delete('/:id', requireRoles('admin'), async (request, response, next) => {
   if (!mongoose.isValidObjectId(request.params.id)) return invalidId(response);
   try {
     const category = await Category.findById(request.params.id);

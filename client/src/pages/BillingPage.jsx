@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -33,7 +34,7 @@ export default function BillingPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/products`, { signal: controller.signal })
+    apiFetch(`${API_URL}/products`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));
@@ -116,7 +117,7 @@ export default function BillingPage() {
     setCheckoutMessage('');
     setCheckingOut(true);
 
-    fetch(`${API_URL}/sales`, {
+    apiFetch(`${API_URL}/sales`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -136,7 +137,7 @@ export default function BillingPage() {
         setCart([]);
         setReceiptOpen(true);
 
-        const productsResponse = await fetch(`${API_URL}/products`);
+        const productsResponse = await apiFetch(`${API_URL}/products`);
         const productsBody = await productsResponse.json();
         if (!productsResponse.ok) {
           throw new Error(getErrorMessage(productsResponse, productsBody));

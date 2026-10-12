@@ -31,8 +31,18 @@ vi.mock('./models/SaleReturn.js', () => ({ default: saleReturnMock }));
 vi.mock('./models/StockMovement.js', () => ({ default: stockMovementMock }));
 vi.mock('./models/Settings.js', () => ({ default: {} }));
 vi.mock('./models/Category.js', () => ({ default: { findById: vi.fn() } }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 vi.mock('mongoose', () => ({
   default: {
+    Schema: class MockSchema {
+      static Types = { ObjectId: class MockObjectId {} };
+
+      index() {}
+    },
+    model: vi.fn(() => ({})),
     isValidObjectId: vi.fn((id) => /^[a-f0-9]{24}$/i.test(id)),
     startSession: vi.fn(async () => sessionMock),
   },
@@ -86,7 +96,12 @@ describe('sales API', () => {
       }],
       grandTotal: 5000,
     }]);
-    stockMovementMock.create.mockResolvedValue([]);
+    stockMovementMock.create.mockImplementation(async (documents, options) => {
+      if (options?.session && !options?.ordered && Array.isArray(documents) && documents.length > 1) {
+        throw new Error('Cannot call `create()` with a session and multiple documents unless `ordered: true` is set');
+      }
+      return documents;
+    });
   });
 
   it('validates cart data before starting a transaction', async () => {
@@ -133,7 +148,60 @@ describe('sales API', () => {
         saleId: 'sale-123',
         reason: 'Sale checkout',
       }],
+      { session: sessionMock, ordered: true },
+    );
+  });
+
+  it('rounds decimal prices and totals to cents across multiple sale items', async () => {
+    const secondProductId = '507f1f77bcf86cd799439012';
+    const products = [
+      { ...product, price: 0.1, stock: 5 },
+      { ...product, _id: secondProductId, name: 'Training Cone', price: 0.2, stock: 5 },
+    ];
+    productMock.find.mockReturnValue(createQuery(products));
+    saleMock.create.mockImplementation(async (documents) => [{
+      ...documents[0],
+      saleId: 'sale-decimal',
+    }]);
+
+    const response = await request(app)
+      .post('/api/sales')
+      .send({
+        items: [
+          { productId, quantity: 3 },
+          { productId: secondProductId, quantity: 2 },
+        ],
+      });
+
+    expect(response.status).toBe(201);
+    expect(saleMock.create).toHaveBeenCalledWith(
+      [{
+        items: [
+          {
+            productId,
+            productName: 'Match Ball',
+            unitPrice: 0.1,
+            quantity: 3,
+            subtotal: 0.3,
+          },
+          {
+            productId: secondProductId,
+            productName: 'Training Cone',
+            unitPrice: 0.2,
+            quantity: 2,
+            subtotal: 0.4,
+          },
+        ],
+        grandTotal: 0.7,
+      }],
       { session: sessionMock },
+    );
+    expect(stockMovementMock.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ productId, quantity: -3, movementType: 'sale', saleId: 'sale-decimal' }),
+        expect.objectContaining({ productId: secondProductId, quantity: -2, movementType: 'sale', saleId: 'sale-decimal' }),
+      ],
+      { session: sessionMock, ordered: true },
     );
   });
 
@@ -240,8 +308,90 @@ describe('sales API', () => {
         movementType: 'return',
         saleId: 'sale-123',
       })],
-      { session: sessionMock },
+      { session: sessionMock, ordered: true },
     );
+  });
+
+  it('creates a return across multiple distinct products with ordered stock movements', async () => {
+    const secondProductId = '507f1f77bcf86cd799439012';
+    const returnSale = {
+      saleId: 'sale-multi',
+      saleDate: '2026-10-11T00:00:00.000Z',
+      items: [
+        {
+          productId,
+          productName: 'Match Ball',
+          unitPrice: 2500,
+          quantity: 2,
+          returnedQuantity: 0,
+          subtotal: 5000,
+        },
+        {
+          productId: secondProductId,
+          productName: 'Training Cone',
+          unitPrice: 500,
+          quantity: 3,
+          returnedQuantity: 0,
+          subtotal: 1500,
+        },
+      ],
+      grandTotal: 6500,
+    };
+    saleMock.findOne.mockReturnValue(createSessionQuery(returnSale));
+    productMock.find.mockReturnValue(createQuery([
+      product,
+      { ...product, _id: secondProductId, name: 'Training Cone', price: 500, stock: 10 },
+    ]));
+    saleReturnMock.create.mockImplementation(async (documents) => documents);
+
+    const response = await request(app)
+      .post('/api/sales/sale-multi/returns')
+      .send({
+        requestId: 'request-multi',
+        reason: 'Customer return',
+        items: [
+          { productId, quantity: 1 },
+          { productId: secondProductId, quantity: 2 },
+        ],
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.return.refundTotal).toBe(3500);
+    expect(stockMovementMock.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ productId, quantity: 1, movementType: 'return', saleId: 'sale-multi' }),
+        expect.objectContaining({ productId: secondProductId, quantity: 2, movementType: 'return', saleId: 'sale-multi' }),
+      ],
+      { session: sessionMock, ordered: true },
+    );
+  });
+
+  it('rounds decimal refunds using the original sale price', async () => {
+    const returnSale = {
+      saleId: 'sale-decimal',
+      items: [{
+        productId,
+        productName: 'Match Ball',
+        unitPrice: 0.1,
+        quantity: 3,
+        returnedQuantity: 0,
+        subtotal: 0.3,
+      }],
+      grandTotal: 0.3,
+    };
+    saleMock.findOne.mockReturnValue(createSessionQuery(returnSale));
+    saleReturnMock.create.mockImplementation(async (documents) => documents);
+
+    const response = await request(app)
+      .post('/api/sales/sale-decimal/returns')
+      .send({ requestId: 'request-decimal', reason: 'Customer return', items: [{ productId, quantity: 3 }] });
+
+    expect(response.status).toBe(201);
+    expect(response.body.return.items[0]).toMatchObject({
+      unitPrice: 0.1,
+      refundAmount: 0.3,
+    });
+    expect(response.body.return.refundTotal).toBe(0.3);
   });
 
   it('rejects a return beyond the remaining quantity', async () => {

@@ -12,6 +12,7 @@ import {
 import { NavLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { formatCurrency } from '../utils/formatters';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const DEFAULT_LOW_STOCK_THRESHOLD = 5;
@@ -44,9 +45,9 @@ export default function AdminDeskPage() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      fetch(`${API_URL}/products`, { signal: controller.signal }),
-      fetch(`${API_URL}/sales`, { signal: controller.signal }),
-      fetch(`${API_URL}/settings`, { signal: controller.signal }),
+      apiFetch(`${API_URL}/products`, { signal: controller.signal }),
+      apiFetch(`${API_URL}/sales`, { signal: controller.signal }),
+      apiFetch(`${API_URL}/settings`, { signal: controller.signal }),
     ])
       .then(async ([productsResponse, salesResponse, settingsResponse]) => {
         const [productsBody, salesBody, settingsBody] = await Promise.all([

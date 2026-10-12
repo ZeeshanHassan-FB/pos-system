@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, History, X } from 'lucide-react';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const PAGE_SIZE = 10;
@@ -33,7 +34,7 @@ export default function StockMovementsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/products`, { signal: controller.signal })
+    apiFetch(`${API_URL}/products`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));
@@ -54,7 +55,7 @@ export default function StockMovementsPage() {
 
     setLoading(true);
     setError('');
-    fetch(`${API_URL}/stock-movements?${params}`, { signal: controller.signal })
+    apiFetch(`${API_URL}/stock-movements?${params}`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));

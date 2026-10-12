@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, RotateCcw, Save, Settings as SettingsIcon, X } from 'lucide-react';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const defaultSettings = {
@@ -26,7 +27,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/settings`, { signal: controller.signal })
+    apiFetch(`${API_URL}/settings`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));
@@ -73,7 +74,7 @@ export default function SettingsPage() {
 
     setSaving(true);
     try {
-      const response = await fetch(`${API_URL}/settings`, {
+      const response = await apiFetch(`${API_URL}/settings`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...settings, lowStockThreshold: threshold }),

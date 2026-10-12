@@ -97,7 +97,7 @@ describe('BillingPage', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Sale completed successfully.');
     expect(screen.getByText('sale-123')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'SPORTS SHOP' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SPIDER SPORTS' })).toBeInTheDocument();
     expect(screen.getByText('PAID')).toBeInTheDocument();
     expect(screen.getByText('Rs. 25.00', { selector: '.receipt-grand-total strong' })).toBeInTheDocument();
     expect(screen.getByText('1 in stock')).toBeInTheDocument();
@@ -105,10 +105,10 @@ describe('BillingPage', () => {
     expect(print).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
     act(() => window.dispatchEvent(new Event('afterprint')));
-    expect(screen.getByRole('heading', { name: 'SPORTS SHOP' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SPIDER SPORTS' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('heading', { name: 'SPORTS SHOP' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'SPIDER SPORTS' })).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 

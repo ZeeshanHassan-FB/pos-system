@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Edit2, Plus, Search, Store, Trash2, X } from 'lucide-react';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const emptyForm = { name: '', phone: '', email: '', address: '', notes: '' };
@@ -23,7 +24,7 @@ export default function SuppliersPage() {
   const loadSuppliers = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/suppliers`, { signal });
+      const response = await apiFetch(`${API_URL}/suppliers`, { signal });
       const body = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
       if (!Array.isArray(body)) throw new Error('The suppliers response was invalid.');
@@ -79,7 +80,7 @@ export default function SuppliersPage() {
     setNotice('');
     setError('');
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/suppliers${editingSupplier ? `/${editingSupplier._id}` : ''}`,
         {
           method: editingSupplier ? 'PUT' : 'POST',
@@ -107,7 +108,7 @@ export default function SuppliersPage() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`${API_URL}/suppliers/${supplier._id}`, { method: 'DELETE' });
+      const response = await apiFetch(`${API_URL}/suppliers/${supplier._id}`, { method: 'DELETE' });
       const body = response.status === 204 ? null : await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
       const refreshed = await loadSuppliers();

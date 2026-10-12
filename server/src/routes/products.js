@@ -3,9 +3,17 @@ import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
 import StockMovement from '../models/StockMovement.js';
+import { requireRoles } from '../middleware/authentication.js';
 
 const router = express.Router();
 const productFields = ['name', 'price', 'stock', 'category', 'categoryId', 'barcode'];
+
+function isTransactionUnsupported(error) {
+  return error?.code === 20 ||
+    /transaction numbers are only allowed|does not support transactions|transaction support is not available|replica set/i.test(
+      error?.message || '',
+    );
+}
 
 function validateProductInput(input, { partial = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -103,35 +111,49 @@ router.get('/:id', async (request, response, next) => {
   }
 });
 
-router.post('/', async (request, response, next) => {
+router.post('/', requireRoles('admin'), async (request, response, next) => {
   const validationError = validateProductInput(request.body);
   if (validationError) {
     return response.status(400).json({ error: validationError });
   }
 
+  let session;
   try {
     const category = await validateCategory(request.body.categoryId);
     if (category === false) return response.status(400).json({ error: 'Category not found' });
     const input = { ...request.body };
     if (category) input.category = category.name;
-    const product = await Product.create(productValues(input));
-    if (product.stock > 0) {
-      await StockMovement.create({
+    if (input.stock === 0) {
+      return response.status(201).json(await Product.create(productValues(input)));
+    }
+
+    session = await mongoose.startSession();
+    let product;
+    await session.withTransaction(async () => {
+      [product] = await Product.create([productValues(input)], { session });
+      await StockMovement.create([{
         productId: product._id,
         quantity: product.stock,
         movementType: 'initial',
         stockBefore: 0,
         stockAfter: product.stock,
         reason: 'Initial stock',
-      });
-    }
+      }], { session });
+    });
     return response.status(201).json(product);
   } catch (error) {
+    if (isTransactionUnsupported(error)) {
+      return response.status(503).json({
+        error: 'Product creation with initial stock requires MongoDB transactions, but this database deployment does not support them.',
+      });
+    }
     return next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 });
 
-router.put('/:id', async (request, response, next) => {
+router.put('/:id', requireRoles('admin'), async (request, response, next) => {
   if (!mongoose.isValidObjectId(request.params.id)) {
     return invalidIdResponse(response);
   }
@@ -141,42 +163,69 @@ router.put('/:id', async (request, response, next) => {
     return response.status(400).json({ error: validationError });
   }
 
+  let session;
   try {
     const category = await validateCategory(request.body.categoryId);
     if (category === false) return response.status(400).json({ error: 'Category not found' });
     const input = { ...request.body };
     if (category) input.category = category.name;
-    const previousProduct = request.body.stock === undefined
-      ? null
-      : await Product.findById(request.params.id);
-    if (request.body.stock !== undefined && !previousProduct) {
-      return response.status(404).json({ error: 'Product not found' });
+    if (request.body.stock === undefined) {
+      const product = await Product.findByIdAndUpdate(
+        request.params.id,
+        productValues(input),
+        { returnDocument: 'after', runValidators: true },
+      );
+      if (!product) return response.status(404).json({ error: 'Product not found' });
+      return response.json(product);
     }
-    const product = await Product.findByIdAndUpdate(
-      request.params.id,
-      productValues(input),
-      { returnDocument: 'after', runValidators: true },
-    );
-    if (!product) {
-      return response.status(404).json({ error: 'Product not found' });
-    }
-    if (request.body.stock !== undefined && previousProduct.stock !== product.stock) {
-      await StockMovement.create({
-        productId: product._id,
-        quantity: product.stock - previousProduct.stock,
-        movementType: 'adjustment',
-        stockBefore: previousProduct.stock,
-        stockAfter: product.stock,
-        reason: 'Manual stock update',
-      });
-    }
+
+    session = await mongoose.startSession();
+    let product;
+    await session.withTransaction(async () => {
+      const previousProduct = await Product.findById(request.params.id).session(session);
+      if (!previousProduct) {
+        const error = new Error('Product not found');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      product = await Product.findOneAndUpdate(
+        { _id: request.params.id, stock: previousProduct.stock },
+        productValues(input),
+        { returnDocument: 'after', runValidators: true, session },
+      );
+      if (!product) {
+        const error = new Error('Product stock changed; retry the update');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      if (previousProduct.stock !== product.stock) {
+        await StockMovement.create([{
+          productId: product._id,
+          quantity: product.stock - previousProduct.stock,
+          movementType: 'adjustment',
+          stockBefore: previousProduct.stock,
+          stockAfter: product.stock,
+          reason: 'Manual stock update',
+        }], { session });
+      }
+    });
     return response.json(product);
   } catch (error) {
+    if (isTransactionUnsupported(error)) {
+      return response.status(503).json({
+        error: 'Product stock updates require MongoDB transactions, but this database deployment does not support them.',
+      });
+    }
+    if (error.statusCode) return response.status(error.statusCode).json({ error: error.message });
     return next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 });
 
-router.delete('/:id', async (request, response, next) => {
+router.delete('/:id', requireRoles('admin'), async (request, response, next) => {
   if (!mongoose.isValidObjectId(request.params.id)) {
     return invalidIdResponse(response);
   }

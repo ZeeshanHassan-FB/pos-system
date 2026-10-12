@@ -1,5 +1,6 @@
 import express from 'express';
 import Settings from '../models/Settings.js';
+import { requireRoles } from '../middleware/authentication.js';
 
 const router = express.Router();
 const defaultSettings = {
@@ -70,7 +71,7 @@ router.get('/', async (_request, response, next) => {
   }
 });
 
-router.put('/', async (request, response, next) => {
+router.put('/', requireRoles('admin'), async (request, response, next) => {
   const validationError = validateSettingsInput(request.body);
   if (validationError) return response.status(400).json({ error: validationError });
 

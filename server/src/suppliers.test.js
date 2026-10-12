@@ -10,6 +10,10 @@ const supplierMock = vi.hoisted(() => ({
 }));
 
 vi.mock('./models/Supplier.js', () => ({ default: supplierMock }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 
 import app from './app.js';
 

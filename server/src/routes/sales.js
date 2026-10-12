@@ -7,6 +7,14 @@ import StockMovement from '../models/StockMovement.js';
 
 const router = express.Router();
 
+function toCents(value) {
+  return Math.round(value * 100);
+}
+
+function fromCents(value) {
+  return value / 100;
+}
+
 function isTransactionUnsupported(error) {
   return error?.code === 20 ||
     /transaction numbers are only allowed|does not support transactions|replica set/i.test(
@@ -142,8 +150,8 @@ router.post('/:saleId/returns', async (request, response, next) => {
           productId: saleItem.productId,
           productName: saleItem.productName,
           quantity: requestedItem.quantity,
-          unitPrice: saleItem.unitPrice,
-          refundAmount: saleItem.unitPrice * requestedItem.quantity,
+          unitPrice: fromCents(toCents(saleItem.unitPrice)),
+          refundAmount: fromCents(toCents(saleItem.unitPrice) * requestedItem.quantity),
           remainingQuantity: saleItem.quantity - returnedQuantity - requestedItem.quantity,
         };
       });
@@ -196,7 +204,9 @@ router.post('/:saleId/returns', async (request, response, next) => {
         item.stockAfter = product.stock + item.quantity;
       }
 
-      const refundTotal = saleItems.reduce((total, item) => total + item.refundAmount, 0);
+      const refundTotal = fromCents(
+        saleItems.reduce((total, item) => total + toCents(item.refundAmount), 0),
+      );
       [createdReturn] = await SaleReturn.create(
         [{
           saleId: request.params.saleId,
@@ -223,7 +233,7 @@ router.post('/:saleId/returns', async (request, response, next) => {
           saleId: request.params.saleId,
           reason: reason.trim(),
         })),
-        { session },
+        { session, ordered: true },
       );
 
       updatedSale = {
@@ -289,11 +299,12 @@ router.post('/', async (request, response, next) => {
           throw error;
         }
 
-        const subtotal = product.price * requestedItem.quantity;
+        const unitPrice = fromCents(toCents(product.price));
+        const subtotal = fromCents(toCents(unitPrice) * requestedItem.quantity);
         saleItems.push({
           productId: product._id,
           productName: product.name,
-          unitPrice: product.price,
+          unitPrice,
           quantity: requestedItem.quantity,
           subtotal,
         });
@@ -312,7 +323,9 @@ router.post('/', async (request, response, next) => {
         }
       }
 
-      const grandTotal = saleItems.reduce((total, item) => total + item.subtotal, 0);
+      const grandTotal = fromCents(
+        saleItems.reduce((total, item) => total + toCents(item.subtotal), 0),
+      );
       [sale] = await Sale.create(
         [{ items: saleItems, grandTotal }],
         { session },
@@ -330,7 +343,7 @@ router.post('/', async (request, response, next) => {
             reason: 'Sale checkout',
           };
         }),
-        { session },
+        { session, ordered: true },
       );
     });
 

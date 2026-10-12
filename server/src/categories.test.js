@@ -14,6 +14,10 @@ const productMock = vi.hoisted(() => ({
 
 vi.mock('./models/Category.js', () => ({ default: categoryMock }));
 vi.mock('./models/Product.js', () => ({ default: productMock }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 
 import app from './app.js';
 

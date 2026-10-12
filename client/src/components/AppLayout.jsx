@@ -16,29 +16,32 @@ import {
   ClipboardList,
   X,
 } from 'lucide-react';
+import { apiFetch } from '../api';
+import { useAuth } from '../auth/useAuth';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const DEFAULT_SHOP_NAME = 'Spider Sports';
 
 const navigation = [
-  { label: 'Overview', to: '/', icon: LayoutDashboard },
+  { label: 'Dashboard', to: '/', icon: LayoutDashboard },
   { label: 'Products', to: '/products', icon: Package },
   { label: 'Categories', to: '/categories', icon: Tags },
   { label: 'Billing', to: '/billing', icon: ShoppingCart },
   { label: 'Sales history', to: '/sales', icon: ReceiptText },
-  { label: 'Stock movements', to: '/stock-movements', icon: History },
-  { label: 'Suppliers', to: '/suppliers', icon: Store },
-  { label: 'Purchases', to: '/purchases', icon: ClipboardList },
 ];
 
 export default function AppLayout() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [shopName, setShopName] = useState(DEFAULT_SHOP_NAME);
+  const [logoutError, setLogoutError] = useState('');
+  const { user, logout } = useAuth();
+  const visibleNavigation = user?.role === 'admin'
+    ? [...navigation, { label: 'Stock movements', to: '/stock-movements', icon: History }, { label: 'Suppliers', to: '/suppliers', icon: Store }, { label: 'Purchases', to: '/purchases', icon: ClipboardList }]
+    : navigation;
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/settings`, { signal: controller.signal })
+    apiFetch('/settings', { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`);
@@ -57,6 +60,15 @@ export default function AppLayout() {
 
     return () => controller.abort();
   }, []);
+
+  async function handleLogout() {
+    setLogoutError('');
+    try {
+      await logout();
+    } catch (error) {
+      setLogoutError(error.message);
+    }
+  }
 
   useEffect(() => {
     if (!isGuideOpen) return undefined;
@@ -85,7 +97,7 @@ export default function AppLayout() {
         </div>
         <nav className="primary-nav" aria-label="Primary navigation">
           <span className="nav-label">Inventory</span>
-          {navigation.map(({ label, to, icon: Icon }) => (
+          {visibleNavigation.map(({ label, to, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -102,15 +114,16 @@ export default function AppLayout() {
             <CircleHelp size={18} />
             <span><strong>Need a hand?</strong><span>Read the setup guide</span></span>
           </button>
-          <NavLink to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`} onClick={() => setSidebarOpen(false)}>
+          {user?.role === 'admin' && <NavLink to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`} onClick={() => setSidebarOpen(false)}>
             <Settings size={18} /><span>Settings</span>
-          </NavLink>
-          <NavLink to="/admin-desk" className={({ isActive }) => `profile profile-link ${isActive ? 'profile--active' : ''}`} onClick={() => setSidebarOpen(false)}>
-            <div className="avatar"><ClipboardPenLine size={15} /></div><div><strong>Admin desk</strong><span>Store manager</span></div><span className="status-dot" />
-          </NavLink>
+          </NavLink>}
+          {user?.role === 'admin' && <NavLink to="/admin-desk" className={({ isActive }) => `profile profile-link ${isActive ? 'profile--active' : ''}`} onClick={() => setSidebarOpen(false)}>
+            <div className="avatar"><ClipboardPenLine size={15} /></div><div><strong>{user.displayName}</strong><span>{user.role}</span></div><span className="status-dot" />
+          </NavLink>}
+          <button type="button" className="logout-button" onClick={handleLogout}>Sign out</button>
         </div>
       </aside>
-      <main className="main-content"><Outlet /></main>
+      <main className="main-content">{logoutError && <div className="status-message status-message--error" role="alert">{logoutError}</div>}<Outlet /></main>
       {isGuideOpen && (
         <div className="guide-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setGuideOpen(false);

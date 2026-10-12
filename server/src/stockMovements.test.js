@@ -11,6 +11,10 @@ vi.mock('./models/Settings.js', () => ({ default: {} }));
 vi.mock('./models/Category.js', () => ({ default: {} }));
 vi.mock('./models/Product.js', () => ({ default: {} }));
 vi.mock('./models/Sale.js', () => ({ default: {} }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 
 import app from './app.js';
 

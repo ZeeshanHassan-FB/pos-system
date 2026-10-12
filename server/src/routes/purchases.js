@@ -229,7 +229,7 @@ router.post('/:id/receive', async (request, response, next) => {
           reason: 'Purchase receipt',
         });
       }
-      await StockMovement.create(movements, { session });
+      await StockMovement.create(movements, { session, ordered: true });
       receivedPurchase = { ...plainDocument(purchase), status: 'received', receivedAt: new Date() };
     });
     return response.json(receivedPurchase);

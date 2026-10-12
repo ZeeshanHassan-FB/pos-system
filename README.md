@@ -1,4 +1,4 @@
-# Counterpoint POS
+# Spider Sports POS
 
 A small, maintainable point-of-sale system built with the MERN stack. This repository is being developed in independently verifiable stages for a university project.
 

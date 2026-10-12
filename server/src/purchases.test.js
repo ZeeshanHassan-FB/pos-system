@@ -21,8 +21,18 @@ vi.mock('./models/Category.js', () => ({ default: {} }));
 vi.mock('./models/Sale.js', () => ({ default: {} }));
 vi.mock('./models/SaleReturn.js', () => ({ default: {} }));
 vi.mock('./models/Settings.js', () => ({ default: {} }));
+vi.mock('./middleware/authentication.js', () => ({
+  requireAuthentication: (_request, _response, next) => next(),
+  requireRoles: () => (_request, _response, next) => next(),
+}));
 vi.mock('mongoose', () => ({
   default: {
+    Schema: class MockSchema {
+      static Types = { ObjectId: class MockObjectId {} };
+
+      index() {}
+    },
+    model: vi.fn(() => ({})),
     isValidObjectId: vi.fn((id) => /^[a-f0-9]{24}$/i.test(id)),
     startSession: vi.fn(async () => sessionMock),
   },
@@ -135,7 +145,7 @@ describe('purchases API', () => {
         purchaseId,
         reason: 'Purchase receipt',
       }],
-      { session: sessionMock },
+      { session: sessionMock, ordered: true },
     );
   });
 

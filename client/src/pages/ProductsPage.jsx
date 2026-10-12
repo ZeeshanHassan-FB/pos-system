@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Edit2, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const emptyForm = { name: '', price: '', stock: '', category: '', barcode: '' };
@@ -28,8 +29,8 @@ export default function ProductsPage() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      fetch(`${API_URL}/products`, { signal: controller.signal }),
-      fetch(`${API_URL}/categories`, { signal: controller.signal }),
+      apiFetch(`${API_URL}/products`, { signal: controller.signal }),
+      apiFetch(`${API_URL}/categories`, { signal: controller.signal }),
     ])
       .then(async ([productsResponse, categoriesResponse]) => {
         const [productsBody, categoriesBody] = await Promise.all([
@@ -129,7 +130,7 @@ export default function ProductsPage() {
       : `${API_URL}/products`;
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method: editingProduct ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -157,7 +158,7 @@ export default function ProductsPage() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`${API_URL}/products/${product._id}`, { method: 'DELETE' });
+      const response = await apiFetch(`${API_URL}/products/${product._id}`, { method: 'DELETE' });
       const body = response.status === 204 ? null : await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
       setProducts((current) => current.filter((item) => item._id !== product._id));

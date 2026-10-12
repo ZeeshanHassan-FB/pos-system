@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Eye, ReceiptText, Search, X } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import SaleDetails from '../components/SaleDetailsModal';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -33,7 +34,7 @@ export default function SalesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/sales`, { signal: controller.signal })
+    apiFetch(`${API_URL}/sales`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));

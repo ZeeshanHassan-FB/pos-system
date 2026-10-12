@@ -10,21 +10,36 @@ import categoriesRouter from './routes/categories.js';
 import stockMovementsRouter from './routes/stockMovements.js';
 import suppliersRouter from './routes/suppliers.js';
 import purchasesRouter from './routes/purchases.js';
+import authRouter from './routes/auth.js';
+import { requireAuthentication, requireRoles } from './middleware/authentication.js';
 
 const app = express();
 const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
+const trustProxyConfig = process.env.TRUST_PROXY?.trim();
+if (trustProxyConfig) {
+  const hopCount = Number(trustProxyConfig);
+  if (Number.isInteger(hopCount) && hopCount > 0) {
+    app.set('trust proxy', hopCount);
+  } else if (['true', '1', 'loopback', 'linklocal', 'uniquelocal'].includes(trustProxyConfig.toLowerCase())) {
+    app.set('trust proxy', trustProxyConfig.toLowerCase() === 'true' || trustProxyConfig === '1' ? 1 : trustProxyConfig.toLowerCase());
+  } else {
+    app.set('trust proxy', trustProxyConfig);
+  }
+}
+
 app.use(helmet());
-app.use(cors({ origin: allowedOrigin }));
+app.use(cors({ origin: allowedOrigin, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 
-app.use('/api/products', productsRouter);
-app.use('/api/sales', salesRouter);
-app.use('/api/settings', settingsRouter);
-app.use('/api/categories', categoriesRouter);
-app.use('/api/stock-movements', stockMovementsRouter);
-app.use('/api/suppliers', suppliersRouter);
-app.use('/api/purchases', purchasesRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/products', requireAuthentication, productsRouter);
+app.use('/api/sales', requireAuthentication, salesRouter);
+app.use('/api/settings', requireAuthentication, settingsRouter);
+app.use('/api/categories', requireAuthentication, categoriesRouter);
+app.use('/api/stock-movements', requireAuthentication, requireRoles('admin'), stockMovementsRouter);
+app.use('/api/suppliers', requireAuthentication, requireRoles('admin'), suppliersRouter);
+app.use('/api/purchases', requireAuthentication, requireRoles('admin'), purchasesRouter);
 
 app.get('/api/health', (_request, response) => {
   response.json({
@@ -63,7 +78,7 @@ app.use((error, _request, response, _next) => {
 
   if (error?.name === 'ValidationError') {
     return response.status(400).json({
-      error: 'Product validation failed',
+      error: 'Validation failed',
       details: Object.values(error.errors).map(({ path, message }) => ({ path, message })),
     });
   }

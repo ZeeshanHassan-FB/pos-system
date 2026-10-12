@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ClipboardList, Edit2, Plus, Trash2, X } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
+import { apiFetch } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const emptyForm = { supplierId: '', items: [{ productId: '', quantity: '1', unitCost: '' }] };
@@ -35,7 +36,7 @@ export default function PurchasesPage() {
   const loadPurchases = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/purchases`, { signal });
+      const response = await apiFetch(`${API_URL}/purchases`, { signal });
       const body = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
       if (!Array.isArray(body)) throw new Error('The purchases response was invalid.');
@@ -54,12 +55,12 @@ export default function PurchasesPage() {
     const controller = new AbortController();
     Promise.all([
       loadPurchases(controller.signal),
-      fetch(`${API_URL}/suppliers`, { signal: controller.signal }).then(async (response) => {
+      apiFetch(`${API_URL}/suppliers`, { signal: controller.signal }).then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));
         return body;
       }),
-      fetch(`${API_URL}/products`, { signal: controller.signal }).then(async (response) => {
+      apiFetch(`${API_URL}/products`, { signal: controller.signal }).then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(getErrorMessage(response, body));
         return body;
@@ -135,7 +136,7 @@ export default function PurchasesPage() {
       })),
     };
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_URL}/purchases${editingPurchase ? `/${editingPurchase._id}` : ''}`,
         {
           method: editingPurchase ? 'PUT' : 'POST',
@@ -161,7 +162,7 @@ export default function PurchasesPage() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`${API_URL}/purchases/${purchase._id}/receive`, { method: 'POST' });
+      const response = await apiFetch(`${API_URL}/purchases/${purchase._id}/receive`, { method: 'POST' });
       const body = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(response, body));
       setPurchases((current) => current.map((item) => item._id === body._id ? body : item));
